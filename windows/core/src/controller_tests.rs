@@ -775,20 +775,26 @@ fn link_lost_in_the_middle_of_an_action() {
 #[test]
 fn worker_polls_while_open_and_ticks_while_closed() {
     use crate::worker::Timing;
+    use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
     use std::time::Duration;
-    let headset = FakeHeadset::new(FakeState::default());
+    let (controller, headset, _) = connected(FakeState::default());
     let timing = Timing { poll: Duration::from_millis(20), tick: Duration::from_millis(20), battery_every: 2 };
-    let worker = Worker::spawn_with(Controller::new(Box::new(headset.clone()), Log::memory()), timing, |_| {});
-    worker.send(Command::Start).unwrap();
+    let closed_ack = Arc::new(AtomicBool::new(false));
+    let ack = closed_ack.clone();
+    let worker = Worker::spawn_with(controller, timing, move |state| {
+        // A queued preference change serves as a barrier after closing.
+        ack.store(state.ask_before_switch, Ordering::SeqCst);
+    });
     worker.set_flyout_open(true);
-    std::thread::sleep(Duration::from_millis(150));
-    let open_polls = headset.state().request_log().iter().filter(|l| *l == "31.3 get").count();
-    assert!(open_polls >= 3, "polls mode while open: {open_polls}");
+    wait_for(|| headset.state().request_log().iter().filter(|l| *l == "31.3 get").count() >= 3);
 
     worker.set_flyout_open(false);
-    std::thread::sleep(Duration::from_millis(30));
+    worker.send(Command::SetAskBeforeSwitch(true)).unwrap();
+    // The worker observes the flyout flag before processing this command,
+    // so no open-flyout poll can still be in flight after acknowledgement.
+    wait_for(|| closed_ack.load(Ordering::SeqCst));
     headset.state().requests.clear();
-    std::thread::sleep(Duration::from_millis(150));
+    wait_for(|| headset.state().request_log().iter().filter(|l| *l == "2.2 get").count() >= 2);
     let log = headset.state().request_log();
     assert!(!log.contains(&"31.3 get".to_string()), "no mode polling while closed: {log:?}");
     assert!(log.contains(&"2.2 get".to_string()), "battery on battery ticks: {log:?}");
