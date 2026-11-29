@@ -3,26 +3,31 @@
 use super::*;
 
 impl Controller {
-    pub(super) fn read_legacy_anc(&mut self) {
+    fn apply_legacy_anc_status(&mut self, packet: &Packet) -> Option<u8> {
+        if !packet.is(1, 6) || packet.op != Op::Status { return None; }
+        let (current, modes) = BoseMode::legacy_anc_modes(&packet.payload)?;
+        self.state.modes = modes;
+        self.state.mode_index = Some(current);
+        self.state.free_mode_slot = None;
+        self.state.supports_modes = true;
+        self.log.write(format!("ANC: {} (supported: {})", self.mode_name(current),
+            self.state.modes.iter().map(|m| m.name.as_str()).collect::<Vec<_>>().join(", ")));
+        Some(current)
+    }
+
+    pub(super) fn read_legacy_anc(&mut self) -> Option<u8> {
         match self.get(1, 6, &[]) {
-            Ok(packet) => {
-                if let Some((current, modes)) = BoseMode::legacy_anc_modes(&packet.payload) {
-                    self.state.modes = modes;
-                    self.state.mode_index = Some(current);
-                    self.state.free_mode_slot = None;
-                    self.state.supports_modes = true;
-                    self.log.write(format!("ANC: {} (supported: {})", self.mode_name(current),
-                        self.state.modes.iter().map(|m| m.name.as_str()).collect::<Vec<_>>().join(", ")));
-                }
-            }
+            Ok(packet) => self.apply_legacy_anc_status(&packet),
             Err(BmapError::Device { code: 3 | 4, .. }) => {
                 self.state.supports_modes = false;
                 self.state.modes.clear();
                 self.state.mode_index = None;
                 self.state.free_mode_slot = None;
+                None
             }
-            // Preserve previously verified settings on a transient failure.
-            Err(_) => {}
+            // Preserve previously verified settings on a transient failure,
+            // but do not return cached state as fresh confirmation.
+            Err(_) => None,
         }
     }
 
@@ -33,14 +38,26 @@ impl Controller {
         if self.legacy_anc {
             if !self.state.modes.iter().any(|m| m.index == index) { return; }
             self.begin("mode");
-            let result = self.exchange(1, 6, Op::SetGet, &[index], true, false, DEFAULT_TIMEOUT)
-                .and_then(|packets| ensure_ok(&packets, 1, 6));
-            // Always read back; never mark a rejected write as selected.
-            self.read_legacy_anc();
-            match result {
-                Err(error) => self.set_error(error.to_string()),
-                Ok(()) if self.state.mode_index != Some(index) => self.set_error("The headphones didn't change the ANC setting. Try again."),
-                Ok(()) => {},
+            let result = self.exchange(1, 6, Op::SetGet, &[index], true, false, DEFAULT_TIMEOUT);
+            // SETGET already returns the current setting. Only issue a GET if
+            // its reply did not provide a valid confirmation.
+            let confirmed = result.as_ref().ok()
+                .and_then(|packets| reply_to(packets, 1, 6))
+                .and_then(|packet| self.apply_legacy_anc_status(packet))
+                .or_else(|| self.read_legacy_anc());
+            match confirmed {
+                Some(current) if current == index => {},
+                Some(_) => self.set_error("The headphones didn't change the ANC setting. Try again."),
+                None => {
+                    // Keep explicit rejection/disconnection errors when no
+                    // status is available; a timeout alone proves neither outcome.
+                    let error = result.and_then(|packets| ensure_ok(&packets, 1, 6)).err();
+                    match error {
+                        Some(error @ (BmapError::Device { .. } | BmapError::NotConnected | BmapError::Transport(_))) =>
+                            self.set_error(error.to_string()),
+                        _ => self.set_error("Couldn't confirm the ANC setting. Try again."),
+                    }
+                }
             }
             self.end();
             return;

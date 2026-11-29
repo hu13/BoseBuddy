@@ -76,6 +76,8 @@ pub struct FakeState {
     pub connect_attempts: Vec<u8>,
     /// Every request received, in order.
     pub requests: Vec<Packet>,
+    /// One-shot reply replacements, after applying the matching request.
+    pub reply_overrides: Vec<(u8, u8, Op, Vec<Packet>)>,
 }
 
 fn record(hex: &str) -> Vec<u8> {
@@ -133,6 +135,7 @@ impl Default for FakeState {
             panic_on: None,
             connect_attempts: Vec::new(),
             requests: Vec::new(),
+            reply_overrides: Vec::new(),
         }
     }
 }
@@ -383,7 +386,12 @@ impl Transport for FakeLink {
         let mut out: Vec<u8> = if deliver { state.unsolicited.drain(..).flat_map(|p| p.encode()).collect() } else { Vec::new() };
         for packet in parse_all(request) {
             state.requests.push(packet.clone());
-            for reply in state.respond(&packet) {
+            let mut replies = state.respond(&packet);
+            if let Some(index) = state.reply_overrides.iter()
+                .position(|(block, function, op, _)| packet.is(*block, *function) && packet.op == *op) {
+                replies = state.reply_overrides.remove(index).3;
+            }
+            for reply in replies {
                 out.extend(reply.encode());
             }
         }
