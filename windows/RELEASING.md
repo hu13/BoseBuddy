@@ -45,6 +45,10 @@ is in `app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
    An existing tag is never moved: it must point to the same commit or
    the workflow fails. No extra token is needed; tagging and release
    creation happen in the same run.
+   Published macOS releases cannot be overwritten by a rebuild. Use a new
+   version for replacement binaries; draft releases can still be rebuilt.
+   This keeps updater archives consistent with signatures already fetched
+   by installed apps.
 3. Download the installer from the draft and check it (`HARDWARE-CHECKLIST.md`,
    install and update rows).
 4. **Publish** the draft. `windows-publish-update.yml` copies its
