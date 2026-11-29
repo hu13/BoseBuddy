@@ -3,6 +3,16 @@
 What changed in each QCBuddy release, newest first. The release
 page for a version shows its section from this file.
 
+## 0.1.7
+
+- **QC35 noise cancellation controls.** Show the headset's supported High,
+  Low, and Off settings instead of Quiet/Aware profiles.
+- Show the headphone firmware version while connected.
+- Hide noise controls when the headphones do not support them, instead of
+  showing fallback buttons that cannot work.
+- Fix false errors after successful QC35 ANC changes. Use the headset's
+  confirmed setting and distinguish an unconfirmed change from a failed one.
+
 ## 0.1.6
 
 - **Automatic updates on macOS.** QCBuddy checks for new macOS releases and
