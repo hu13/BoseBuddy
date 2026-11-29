@@ -4,8 +4,8 @@ name: QCBuddy release
 # (matching windows/app/src-tauri/tauri.conf.json), to release QCBuddy for
 # each platform independently, side by side:
 # - windows: the installer, signed for the updater, tagged qcbuddy-vX.Y.Z,
-#   in a draft with latest-windows.json. The Microsoft Store MSIX is a
-#   workflow artifact, uploaded to Partner Center by hand.
+#   in a draft with latest-windows.json and the unsigned Microsoft Store
+#   MSIX, uploaded to Partner Center by hand.
 # - macos (macos-release.yml): the universal DMG, tagged
 #   qcbuddy-macos-vX.Y.Z, in a draft of its own.
 # Either can fail, be re-run or be published without the other. Nothing is
@@ -130,8 +130,8 @@ jobs:
 
       - name: Package for the Microsoft Store
         # The same build in an MSIX (the tray app only), which the Store
-        # signs. A workflow artifact only, uploaded to Partner Center by hand:
-        # MSIX isn't offered outside the Store. The identity is Partner
+        # signs. Attach it to the draft and retain a workflow artifact for
+        # manual upload to Partner Center. The identity is Partner
         # Center's (QCBuddy → Product identity), in repository variables;
         # without them it's a placeholder package for local testing only.
         shell: pwsh
@@ -165,6 +165,7 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item $built "dist/$name"
           Copy-Item "$built.sig" "dist/$name.sig"
+          Copy-Item "msix-dist/QCBuddy_${env:VERSION}.0_x64.msix" dist/
           # The update feed for this version; the publish workflow copies it to qcbuddy-latest.
           node windows/app/scripts/update-feed.mjs `
             --version $env:VERSION `
@@ -173,7 +174,7 @@ jobs:
             --notes "QCBuddy $env:VERSION. Release notes: https://github.com/${{ github.repository }}/releases/tag/$env:RELEASE_TAG" `
             --out dist/latest-windows.json
           Push-Location dist
-          Get-ChildItem *.exe | ForEach-Object {
+          Get-ChildItem -File | Where-Object { $_.Extension -in ".exe", ".msix" } | ForEach-Object {
             "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
@@ -209,6 +210,7 @@ jobs:
           fi
           files=(
             "dist/QCBuddy_${VERSION}_x64-setup.exe" "dist/QCBuddy_${VERSION}_x64-setup.exe.sig"
+            "dist/QCBuddy_${VERSION}.0_x64.msix"
             dist/latest-windows.json dist/SHA256SUMS.txt
           )
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
