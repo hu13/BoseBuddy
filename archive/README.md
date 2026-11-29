@@ -1,3 +1,5 @@
+> Archived BoseBuddy README. For the current QCBuddy app, see [the main README](../readme.md). Relative links below have been adjusted for this archive location.
+
 <p align="center">
   <a href="https://bosebuddy.com/"><strong>🌐 bosebuddy.com</strong></a>
   &nbsp;&nbsp;&nbsp;
@@ -16,7 +18,7 @@ other multipoint device, switch sources, change modes, adjust EQ, and read the
 battery.
 
 <p align="center">
-  <img src="docs/popover.png" width="360" alt="BoseBuddy menu bar panel">
+  <img src="../docs/popover.png" width="360" alt="BoseBuddy menu bar panel">
 </p>
 
 ## Windows: QC Buddy
@@ -26,7 +28,7 @@ built from the same protocol code. Download `QCBuddy_<version>_x64-setup.exe`
 from the [QC Buddy releases](https://github.com/hu13/BoseBuddy/releases?q=qcbuddy).
 It isn't code-signed yet, so on first run Windows SmartScreen shows "Windows
 protected your PC": click **More info**, then **Run anyway**. Source, build
-steps and status are in [`windows/`](windows/PLAN.md).
+steps and status are in [`windows/`](../windows/PLAN.md).
 
 <img width="359" height="745" alt="Screenshot 2026-11-25 at 6 01 57 PM" src="https://github.com/user-attachments/assets/5fe6b1c3-55c1-441f-abe7-ca88c2667a2a" />
 
@@ -83,7 +85,7 @@ If a model does not connect, open an issue with
 ### From a release (recommended)
 
 1. Download **`BoseBuddy-1.1.4.dmg`** from the
-   [Releases](../../releases) page.
+   [Releases](https://github.com/hu13/BoseBuddy/releases) page.
 2. Open the DMG and drag **BoseBuddy** to **Applications**. Eject the DMG.
 3. **The first launch is blocked by Gatekeeper.** BoseBuddy is ad-hoc signed
    and not notarized, so macOS says it can’t verify the app. This is expected.
@@ -99,7 +101,7 @@ If a model does not connect, open an issue with
      open /Applications/BoseBuddy.app
      ```
 
-   Full walkthrough with every dialog: **[INSTALL.md](INSTALL.md)**.
+   Full walkthrough with every dialog: **[INSTALL.md](../INSTALL.md)**.
 
    > **Do not click “Move to Trash.”** That deletes the app. Gatekeeper is
    > asking you to confirm an unsigned download, not reporting a virus.
@@ -114,7 +116,7 @@ If a model does not connect, open an issue with
 7. Click the **Bose logo** in the menu bar.
 
 <p align="center">
-  <img src="docs/onboarding.png" width="420" alt="BoseBuddy setup guide">
+  <img src="../docs/onboarding.png" width="420" alt="BoseBuddy setup guide">
 </p>
 
 ### First-run checklist
@@ -182,7 +184,7 @@ Connected to: Mac + iPhone
 | **Multipoint** | Turns two-device mode on or off. |
 
 <p align="center">
-  <img src="docs/switch.png" width="360" alt="Choose which device to disconnect">
+  <img src="../docs/switch.png" width="360" alt="Choose which device to disconnect">
 </p>
 
 By default, switching disconnects the **non-Mac** device automatically. Turn on
@@ -238,7 +240,7 @@ designated requirement, so this should only happen once per install. If you
 build from source with a different signature, macOS may ask again.
 
 **Gatekeeper blocks the app.**
-See **[INSTALL.md](INSTALL.md)**. Right-click **Open**, or use **System
+See **[INSTALL.md](../INSTALL.md)**. Right-click **Open**, or use **System
 Settings → Privacy & Security → Open Anyway**. Do not click **Move to Trash**.
 
 **Diagnostics.**
@@ -359,4 +361,4 @@ optional.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../LICENSE).
