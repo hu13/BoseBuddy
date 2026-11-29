@@ -10,7 +10,7 @@ name: macOS release
 #   published without the other.
 # - Run it by hand (Actions → Run workflow) with no tag for a test DMG, a
 #   workflow artifact only; with a tag like qcbuddy-macos-v0.1.3 it rebuilds
-#   that tag and replaces the files on its release.
+#   that tag and replaces the files only while its release is a draft.
 #
 # Signing: with the APPLE_CERTIFICATE secrets set, the app is signed with that
 # Developer ID, and with the APPLE_ID secrets too it's notarized. Without
@@ -35,7 +35,7 @@ on:
         type: boolean
         default: false
       tag:
-        description: "Release to rebuild and replace the files of, e.g. qcbuddy-macos-v0.1.3 (blank: this branch, artifact only)"
+        description: "Draft release to rebuild and replace the files of, e.g. qcbuddy-macos-v0.1.3 (blank: this branch, artifact only)"
         type: string
         required: false
 
@@ -218,8 +218,14 @@ jobs:
             git tag "$RELEASE_TAG" HEAD
             git push origin "refs/tags/$RELEASE_TAG"
           fi
-          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
-            # A re-run, or a rebuild by hand: replace the files.
+          if draft="$(gh release view "$RELEASE_TAG" --repo "$REPO" --json isDraft --jq .isDraft)"; then
+            # Published updater URLs must remain immutable: installed apps
+            # may already have fetched a feed containing the old signature.
+            if [[ "$draft" != true ]]; then
+              echo "::error::Refusing to overwrite published release $RELEASE_TAG. Bump the app version for a new release."
+              exit 1
+            fi
+            # A re-run or rebuild may replace assets only on a draft.
             gh release upload "$RELEASE_TAG" dist/* --repo "$REPO" --clobber
           else
             gh release create "$RELEASE_TAG" --repo "$REPO" \
