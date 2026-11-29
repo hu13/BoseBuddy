@@ -23,6 +23,8 @@ export function changelogSection(changelog, version) {
 const footers = {
   windows: (version) => `**First install?** Download \`QCBuddy_${version}_x64-setup.exe\` below; it installs for your user only, no admin needed. QCBuddy isn't code-signed yet, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.
 
+**Microsoft Store submission:** \`QCBuddy_${version}.0_x64.msix\` is the unsigned package for Partner Center, not a signed installer for direct installation. Store submission requires the repository's MSIX identity variables to match the Store product.
+
 **Already on 0.1.2 or later?** QCBuddy offers this update itself (or right-click the tray icon → **Check for updates**).`,
   macos: (version) => `**Install:** download \`QCBuddy_${version}_universal.dmg\` below (Apple silicon and Intel), open it and drag QCBuddy to Applications. If macOS says it can't check the app for malicious software, open **System Settings → Privacy & Security** and click **Open Anyway**. Allow Bluetooth access when asked.
 

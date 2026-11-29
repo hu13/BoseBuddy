@@ -33,7 +33,9 @@ is in `app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
    - **Windows** (tests, signed installer, MSIX): tags the exact merge
      commit as `qcbuddy-vX.Y.Z` and creates a **draft** pre-release with
      `QCBuddy_X.Y.Z_x64-setup.exe` and its `.sig`, `latest-windows.json`
-     (the update feed entry for this version) and `SHA256SUMS.txt`.
+     (the update feed entry for this version), `QCBuddy_X.Y.Z.0_x64.msix`
+     (unsigned Store submission package), and `SHA256SUMS.txt` with hashes
+     for both the installer and MSIX. The MSIX is also kept as a workflow artifact.
    - **macOS** (tests, universal DMG): tags the same commit as
      `qcbuddy-macos-vX.Y.Z` and creates its own draft with
      `QCBuddy_X.Y.Z_universal.dmg`, a signed `.app.tar.gz` updater archive,
