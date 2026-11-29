@@ -6,6 +6,12 @@ QCBuddy is developed in this fork of [anmolsdua/BoseBuddy](https://github.com/an
 
 [Download releases](https://github.com/hu13/BoseBuddy/releases) · [Changelog](windows/CHANGELOG.md) · [Report an issue](https://github.com/hu13/BoseBuddy/issues)
 
+<p align="center">
+  <img src="docs/qcbuddy-windows.png" width="359" alt="QCBuddy on Windows showing connected devices, noise-control modes, equalizer presets, and sidetone controls">
+  <br>
+  <em>QCBuddy on Windows. Available controls vary by headset model and firmware.</em>
+</p>
+
 ## Features
 
 - Battery status in the tray or menu bar, plus the connected headset's firmware version.
