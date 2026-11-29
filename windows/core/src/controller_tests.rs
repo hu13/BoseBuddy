@@ -92,6 +92,77 @@ fn qc35_refreshes_external_changes_and_preserves_state_on_timeout_or_rejection()
 }
 
 #[test]
+fn qc35_setget_status_confirms_without_a_second_read() {
+    use crate::protocol::Op;
+    let (mut c, headset, _) = connected(FakeState::qc35());
+    // A separate GET would time out, but SETGET supplies all confirmation.
+    headset.state().reply_overrides.push((1, 6, Op::Get, vec![]));
+    c.set_mode(3);
+    assert_eq!(c.state().mode_index, Some(3));
+    assert!(c.state().error.is_none());
+    assert_eq!(headset.state().requests.len(), 1);
+    assert_eq!(headset.state().requests[0].op, Op::SetGet);
+}
+
+#[test]
+fn qc35_recovers_missing_or_invalid_write_confirmation_with_get() {
+    use crate::protocol::{Op, Packet};
+    for replies in [
+        vec![],
+        vec![Packet::new(1, 6, Op::Status, &[3])],
+        vec![Packet::new(1, 7, Op::Status, &[3, 0x0b])],
+        vec![Packet::new(1, 6, Op::Result, &[3, 0x0b])],
+    ] {
+        let (mut c, headset, _) = connected(FakeState::qc35());
+        headset.state().reply_overrides.push((1, 6, Op::SetGet, replies));
+        c.set_mode(3);
+        assert_eq!(headset.state().legacy_anc, Some((3, 0x0b)));
+        assert_eq!(c.state().mode_index, Some(3));
+        assert!(c.state().error.is_none());
+        assert_eq!(headset.state().requests.len(), 2);
+        assert_eq!(headset.state().requests[1].op, Op::Get);
+    }
+}
+
+#[test]
+fn qc35_missing_confirmation_does_not_use_cached_index() {
+    use crate::protocol::{Op, Packet};
+    for requested in [1, 3] {
+        for read_reply in [vec![], vec![Packet::new(1, 6, Op::Status, &[requested])]] {
+            let (mut c, headset, _) = connected(FakeState::qc35());
+            headset.state().reply_overrides.extend([
+                (1, 6, Op::SetGet, vec![]),
+                (1, 6, Op::Get, read_reply),
+            ]);
+            c.set_mode(requested);
+            assert_eq!(c.state().mode_index, Some(1));
+            assert_eq!(c.state().error.as_deref(), Some("Couldn't confirm the ANC setting. Try again."));
+            assert!(c.state().busy.is_none());
+        }
+    }
+}
+
+#[test]
+fn qc35_confirmed_different_setting_reports_failure() {
+    use crate::protocol::{Op, Packet};
+    for fallback in [false, true] {
+        let (mut c, headset, _) = connected(FakeState::qc35());
+        let status = vec![Packet::new(1, 6, Op::Status, &[0, 0x0b])];
+        if fallback {
+            headset.state().reply_overrides.extend([
+                (1, 6, Op::SetGet, vec![]),
+                (1, 6, Op::Get, status),
+            ]);
+        } else {
+            headset.state().reply_overrides.push((1, 6, Op::SetGet, status));
+        }
+        c.set_mode(3);
+        assert_eq!(c.state().mode_index, Some(0));
+        assert_eq!(c.state().error.as_deref(), Some("The headphones didn't change the ANC setting. Try again."));
+    }
+}
+
+#[test]
 fn qc35_parser_requires_valid_current_value_and_capability_mask() {
     use crate::modes::BoseMode;
     for bytes in [&[][..], &[1], &[4, 0xff], &[2, 0x0b], &[1, 0]] {
