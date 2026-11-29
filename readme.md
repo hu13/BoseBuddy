@@ -108,6 +108,10 @@ Thanks to the original BoseBuddy/BoseBar contributors and the community document
 
 QCBuddy is independent of Bose. Bose and QuietComfort are trademarks of Bose Corporation.
 
+## Support QCBuddy
+
+If QCBuddy is useful to you, you can [buy me a coffee](https://buymeacoffee.com/hu13) to support its development. Contributions are optional—QCBuddy is free and open source.
+
 ## License
 
 [MIT](LICENSE). The original copyright and license notice are preserved.
