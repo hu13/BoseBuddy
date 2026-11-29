@@ -246,7 +246,11 @@ fn show_on_tray(app: &AppHandle, battery: Option<u8>) {
     if let Ok(mut shown) = shared.tray_shown.lock() {
         if needs_redraw(*shown, look) {
             *shown = Some(look);
-            let _ = tray.set_icon(Some(tray_icon(look.0, look.1)));
+            // set_icon alone clears macOS template rendering on each redraw,
+            // leaving white pixels unreadable against a light menu bar.
+            let _ = tray.set_icon_with_as_template(
+                Some(tray_icon(look.0, look.1)), cfg!(target_os = "macos"),
+            );
         }
     };
 }
