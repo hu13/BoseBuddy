@@ -3,6 +3,19 @@
 What changed in each QCBuddy release, newest first. The release
 page for a version shows its section from this file.
 
+## 0.1.8
+
+- **Fix macOS menu bar icon contrast.** Keep native template rendering when
+  the headphone icon or battery digits refresh, so they remain readable on
+  light and dark menu bars.
+- Windows releases now include the unsigned MSIX package for Microsoft Store
+  submission alongside the EXE installer, with checksums for both.
+- Protect published macOS updater assets from being overwritten by rebuilds,
+  preventing mismatches with signatures in the update feed.
+- **For Mac users upgrading from 0.1.6:** this release also includes the 0.1.7
+  QC35 High/Low/Off controls, firmware display, unsupported-control handling,
+  and ANC confirmation fix.
+
 ## 0.1.7
 
 - **QC35 noise cancellation controls.** Show the headset's supported High,
