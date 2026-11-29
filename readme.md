@@ -4,7 +4,7 @@ Control Bose headphones from the **Windows system tray or macOS menu bar**. See 
 
 QCBuddy is developed in this fork of [anmolsdua/BoseBuddy](https://github.com/anmolsdua/BoseBuddy). It brings the original project's Bluetooth controller to a shared Rust core with a Tauri and React interface for Windows and macOS.
 
-[Download releases](https://github.com/hu13/BoseBuddy/releases) · [Changelog](windows/CHANGELOG.md) · [Report an issue](https://github.com/hu13/BoseBuddy/issues)
+[Microsoft Store](https://apps.microsoft.com/detail/9mv0frdxq7l3?hl=en-US&gl=KY) · [Download releases](https://github.com/hu13/BoseBuddy/releases) · [Changelog](windows/CHANGELOG.md) · [Report an issue](https://github.com/hu13/BoseBuddy/issues)
 
 <p align="center">
   <img src="docs/qcbuddy-windows.png" width="359" alt="QCBuddy on Windows showing connected devices, noise-control modes, equalizer presets, and sidetone controls">
@@ -33,15 +33,15 @@ Pair the headphones with your computer using its Bluetooth settings and connect 
 
 ## Install
 
-Choose a published **QCBuddy** release for your platform from the [releases page](https://github.com/hu13/BoseBuddy/releases). Draft releases are not offered by automatic updates.
+Install QCBuddy for Windows from the Microsoft Store, or choose a published release for your platform from the [releases page](https://github.com/hu13/BoseBuddy/releases). Draft releases are not offered by automatic updates.
 
 ### Windows
 
-1. Download `QCBuddy_<version>_x64-setup.exe` and run it.
+1. Install from the [official Microsoft Store listing](https://apps.microsoft.com/detail/9mv0frdxq7l3?hl=en-US&gl=KY), or download `QCBuddy_<version>_x64-setup.exe` from GitHub Releases and run it.
 2. Pair and connect the headphones in Windows Bluetooth settings.
 3. Launch QCBuddy and click its tray icon; it may be in the tray overflow.
 
-The installer is not Windows code-signed, so SmartScreen may ask for confirmation. The `.msix` attachment is an **unsigned Microsoft Store submission package** for Partner Center, with Store identity configuration required; use the EXE for a normal installation.
+The GitHub EXE installer is not Windows code-signed, so SmartScreen may ask for confirmation. The `.msix` attachment is an **unsigned Microsoft Store submission package** for Partner Center, with Store identity configuration required; use the Store listing or EXE for a normal installation.
 
 ### macOS
 
