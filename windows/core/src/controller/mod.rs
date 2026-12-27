@@ -57,6 +57,8 @@ impl LinkState {
 pub struct State {
     pub link: LinkState,
     pub headphones: Vec<Headphones>,
+    #[serde(skip)]
+    pub connected_address: Option<String>,
     pub device_name: String,
     pub product_name: String,
     pub firmware: String,
@@ -99,6 +101,7 @@ impl Default for State {
         State {
             link: LinkState::Disconnected,
             headphones: Vec::new(),
+            connected_address: None,
             device_name: "Bose headphones".into(),
             product_name: String::new(),
             firmware: String::new(),
@@ -157,7 +160,6 @@ pub struct Controller {
     /// Request failures already logged this connection, so a feature the
     /// headset doesn't support doesn't log on every poll.
     logged_failures: HashSet<String>,
-    connected_address: Option<String>,
     light_polls: u32,
     on_change: Option<StateCallback>,
     /// Log every packet in hex (QCBUDDY_TRACE / the CLI's --trace).
@@ -173,7 +175,6 @@ impl Controller {
             link: None,
             log,
             logged_failures: HashSet::new(),
-            connected_address: None,
             light_polls: 0,
             on_change: None,
             trace: std::env::var_os("QCBUDDY_TRACE").is_some(),
@@ -375,7 +376,7 @@ impl Controller {
         let channel = link.channel();
         self.link = Some(link);
         self.state.channel = channel;
-        self.connected_address = Some(address.to_string());
+        self.state.connected_address = Some(address.to_string());
         self.state.link = LinkState::Connected;
         self.log.write(format!("Bluetooth connection established on channel {channel} to {address}"));
         self.changed();
@@ -400,7 +401,6 @@ impl Controller {
 
     pub fn disconnect(&mut self) {
         self.legacy_anc = false;
-        self.connected_address = None;
         self.link = None;
         let keep = State {
             headphones: std::mem::take(&mut self.state.headphones),
@@ -468,7 +468,7 @@ impl Controller {
         self.state
             .headphones
             .iter()
-            .find(|h| Some(&h.address) == self.connected_address.as_ref())
+            .find(|h| Some(&h.address) == self.state.connected_address.as_ref())
             .map(|h| h.name.clone())
             .unwrap_or_else(|| if self.state.device_name.is_empty() { "bose".into() } else { self.state.device_name.clone() })
     }

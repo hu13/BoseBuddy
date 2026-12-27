@@ -231,6 +231,8 @@ fn publish(app: &AppHandle, latest: &Latest, state: &State) {
     let _ = tray.set_tooltip(Some(tooltip(state)));
     let battery = if state.link.is_connected() { state.battery } else { None };
     show_on_tray(app, battery);
+    #[cfg(target_os = "macos")]
+    update_waveform(app, state, false);
 }
 
 /// What the tray icon shows: the battery (None = headphones glyph), and
@@ -361,11 +363,42 @@ fn tooltip(state: &State) -> String {
     }
 }
 
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn qc_wave_enabled() -> bool;
+    fn qc_wave_update(item: *const std::ffi::c_void, device: *const std::ffi::c_char,
+                      level: i32, toggle: bool);
+}
+
+#[cfg(target_os = "macos")]
+fn update_waveform(app: &AppHandle, state: &State, toggle: bool) {
+    let Some(tray) = app.tray_by_id(TRAY) else { return };
+    let connected = state.link.is_connected();
+    // The macOS output keeps the paired name even when Bose reports a model name.
+    let paired = state.headphones.iter()
+        .find(|h| Some(&h.address) == state.connected_address.as_ref())
+        .map(|h| h.name.as_str()).filter(|s| !s.is_empty()).unwrap_or(&state.device_name);
+    let name = std::ffi::CString::new(if connected { paired.trim_start_matches("LE-") } else { "" })
+        .unwrap_or_default();
+    let level = state.battery.filter(|_| connected).map_or(-1, i32::from);
+    let _ = tray.with_inner_tray_icon(move |inner| {
+        if let Some(item) = inner.ns_status_item() {
+            // Tauri holds the item on the main thread for the duration of the call.
+            unsafe { qc_wave_update(std::ptr::from_ref(&*item).cast(), name.as_ptr(), level, toggle) };
+        }
+    });
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open QCBuddy", true, None::<&str>)?;
     let check = MenuItem::with_id(app, "check-updates", "Check for updates", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    #[cfg(target_os = "macos")]
+    let waveform = tauri::menu::CheckMenuItem::with_id(app, "waveform", "Waveform icon", true,
+        unsafe { qc_wave_enabled() }, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &check, &quit])?;
+    #[cfg(target_os = "macos")]
+    menu.insert(&waveform, 1)?;
     let light = app.state::<AppState>().light_taskbar.load(Ordering::SeqCst);
     TrayIconBuilder::with_id(TRAY)
         .icon(tray_icon(None, light))
@@ -379,6 +412,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "check-updates" if !updates::defer_to_store() => {
                 show(app);
                 updates::check_now(app.clone());
+            }
+            #[cfg(target_os = "macos")]
+            "waveform" => {
+                if let Some(snapshot) = app.state::<AppState>().latest.get() {
+                    update_waveform(app, &snapshot.state, true);
+                }
             }
             "quit" => app.exit(0),
             _ => {}

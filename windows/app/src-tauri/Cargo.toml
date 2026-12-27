@@ -1,6 +1,6 @@
 [package]
 name = "qcbuddy"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2021"
 publish = false
 description = "QCBuddy: control Bose QuietComfort headphones from the Windows tray"
@@ -20,3 +20,6 @@ tauri-plugin-updater = "2"
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.61"
 features = ["Win32_Foundation", "Win32_System_Registry"]
+
+[target.'cfg(target_os = "macos")'.build-dependencies]
+cc = "1"
