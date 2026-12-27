@@ -48,7 +48,7 @@ env:
 
 jobs:
   dmg:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       TAG: ${{ inputs.tag }}
       RELEASE: ${{ inputs.release }}
