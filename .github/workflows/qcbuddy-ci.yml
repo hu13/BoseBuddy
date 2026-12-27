@@ -83,7 +83,7 @@ jobs:
     # the Tauri shell. The Windows jobs don't compile that code, so without
     # this a Mac-only break would first show up in the release's DMG job.
     name: QCBuddy macOS
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
