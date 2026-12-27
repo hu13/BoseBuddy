@@ -1,17 +1,7 @@
 name: build_swift
 
-# Pull requests only (and by hand); pushes don't build.
+# The archived Swift app is available for manual builds only.
 on:
-  pull_request:
-    # The Swift app only; QCBuddy (windows/) has its own checks in qcbuddy-ci.yml.
-    paths:
-      - "Sources/**"
-      - "Resources/**"
-      - "Tests/**"
-      - "build.sh"
-      - "package.sh"
-      - "Makefile"
-      - ".github/workflows/build_swift.yml"
   workflow_dispatch:
 
 jobs:
@@ -20,10 +10,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build app
-        run: make build
+        run: make -C archive build
       - name: Package
-        run: make package
+        run: make -C archive package
       - uses: actions/upload-artifact@v4
         with:
           name: BoseBuddy
-          path: dist/release/
+          path: archive/dist/release/
