@@ -51,6 +51,7 @@ rsync -a \
   --exclude '*.zip' \
   --exclude '*.dmg' \
   "$ROOT/" "$STAGE/BoseBuddy/"
+cp "$ROOT/../LICENSE" "$STAGE/BoseBuddy/LICENSE"
 (cd "$STAGE" && zip -qr "$RELEASE/BoseBuddy-$VERSION-source.zip" BoseBuddy)
 rm -rf "$STAGE"
 

@@ -90,7 +90,7 @@ npm ci
 npm run tauri dev
 ```
 
-The original Swift macOS app remains in `Sources/` and `Resources/`. Its documentation is preserved in [archive/README.md](archive/README.md); QCBuddy's app and shared core are in `windows/app/` and `windows/core/`.
+The original Swift macOS app remains in [archive/](archive/README.md), including its tests and build scripts. QCBuddy uses [windows/app/](windows/app/) and [windows/core/](windows/core/) on both platforms.
 
 ## Privacy
 

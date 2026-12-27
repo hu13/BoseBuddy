@@ -101,7 +101,7 @@ If a model does not connect, open an issue with
      open /Applications/BoseBuddy.app
      ```
 
-   Full walkthrough with every dialog: **[INSTALL.md](../INSTALL.md)**.
+   Full walkthrough with every dialog: **[INSTALL.md](INSTALL.md)**.
 
    > **Do not click “Move to Trash.”** That deletes the app. Gatekeeper is
    > asking you to confirm an unsigned download, not reporting a virus.
@@ -240,7 +240,7 @@ designated requirement, so this should only happen once per install. If you
 build from source with a different signature, macOS may ask again.
 
 **Gatekeeper blocks the app.**
-See **[INSTALL.md](../INSTALL.md)**. Right-click **Open**, or use **System
+See **[INSTALL.md](INSTALL.md)**. Right-click **Open**, or use **System
 Settings → Privacy & Security → Open Anyway**. Do not click **Move to Trash**.
 
 **Diagnostics.**
@@ -261,8 +261,8 @@ automatically; for the other targets, prefix
 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ```sh
-git clone https://github.com/anmolsdua/BoseBuddy.git
-cd BoseBuddy
+git clone https://github.com/hu13/BoseBuddy.git
+cd BoseBuddy/archive
 make build      # dist/BoseBuddy.app (universal)
 make package    # dist/release/*.zip, *.dmg, source zip
 make selftest   # headless BMAP check against paired headphones
@@ -285,7 +285,7 @@ notarized.
 ### Repository layout
 
 ```
-BoseBuddy/
+BoseBuddy/archive/
   Sources/
     Bose/            BMAP codec, RFCOMM transport, controller
     UI/              menu bar panel, setup guide
@@ -293,7 +293,8 @@ BoseBuddy/
     AppDelegate.swift
     main.swift
   Resources/         Info.plist, icons
-  docs/              screenshots
+  Tests/             Swift tests
+  ../docs/           screenshots
   build.sh           universal build
   package.sh         zip + dmg + source zip
   Makefile
