@@ -3,6 +3,15 @@
 What changed in each QCBuddy release, newest first. The release
 page for a version shows its section from this file.
 
+## 0.1.9
+
+- **macOS** shows the battery level inside a waveform while connected.
+  The bars animate when your headphones are the active Mac output and
+  macOS reports audio activity. Apps keeping a silent stream open may
+  keep the bars moving. Reduce Motion keeps the icon still.
+- Right-click the menu bar icon and uncheck **Waveform icon** to restore
+  the classic battery display.
+
 ## 0.1.8
 
 - **Fix macOS menu bar icon contrast.** Keep native template rendering when
