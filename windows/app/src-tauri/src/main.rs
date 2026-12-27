@@ -23,6 +23,10 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewW
 mod presets;
 mod snapshot;
 mod updates;
+#[cfg(windows)]
+mod windows_waveform;
+#[cfg(any(windows, test))]
+mod wave_pixels;
 
 use snapshot::{Latest, Snapshot};
 
@@ -48,6 +52,7 @@ struct AppState {
     light_taskbar: AtomicBool,
     /// What the tray icon shows: (battery, drawn for a light taskbar).
     /// Redrawn only when either changes.
+    #[cfg(not(windows))]
     tray_shown: Mutex<Option<TrayLook>>,
 }
 
@@ -175,10 +180,13 @@ fn main() {
                 latest,
                 hidden_at: Mutex::new(None),
                 light_taskbar: AtomicBool::new(light_taskbar()),
+                #[cfg(not(windows))]
                 tray_shown: Mutex::new(None),
             });
 
             build_tray(&handle)?;
+            #[cfg(windows)]
+            windows_waveform::start(&handle)?;
             updates::start(handle.clone());
             // Started with --check-for-updates (no copy was running): check and show the flyout.
             if updates::wants_check(&std::env::args().collect::<Vec<_>>()) && !updates::defer_to_store() {
@@ -229,18 +237,22 @@ fn publish(app: &AppHandle, latest: &Latest, state: &State) {
     let _ = app.emit("state", latest.record(state));
     let Some(tray) = app.tray_by_id(TRAY) else { return };
     let _ = tray.set_tooltip(Some(tooltip(state)));
-    let battery = if state.link.is_connected() { state.battery } else { None };
-    show_on_tray(app, battery);
+    #[cfg(windows)]
+    windows_waveform::refresh(app);
+    #[cfg(not(windows))]
+    show_on_tray(app, state.battery.filter(|_| state.link.is_connected()));
     #[cfg(target_os = "macos")]
     update_waveform(app, state, false);
 }
 
 /// What the tray icon shows: the battery (None = headphones glyph), and
 /// whether it's drawn for a light taskbar.
+#[cfg(any(not(windows), test))]
 type TrayLook = (Option<u8>, bool);
 
 /// Draw `battery` on the tray in the taskbar's current contrast color,
 /// unless that's what it already shows.
+#[cfg(not(windows))]
 fn show_on_tray(app: &AppHandle, battery: Option<u8>) {
     let Some(shared) = app.try_state::<AppState>() else { return };
     let Some(tray) = app.tray_by_id(TRAY) else { return };
@@ -257,6 +269,7 @@ fn show_on_tray(app: &AppHandle, battery: Option<u8>) {
     };
 }
 
+#[cfg(any(not(windows), test))]
 fn needs_redraw(shown: Option<TrayLook>, now: TrayLook) -> bool {
     shown != Some(now)
 }
@@ -283,8 +296,7 @@ fn watch_taskbar_theme(app: AppHandle) {
                 let light = light_taskbar();
                 let shared = app.state::<AppState>();
                 if shared.light_taskbar.swap(light, Ordering::SeqCst) != light {
-                    let battery = shared.tray_shown.lock().ok().and_then(|s| *s).and_then(|(b, _)| b);
-                    show_on_tray(&app, battery);
+                    windows_waveform::refresh(&app);
                 }
             }
             let _ = RegCloseKey(key);
@@ -299,17 +311,21 @@ fn watch_taskbar_theme(_app: AppHandle) {}
 fn tray_icon(battery: Option<u8>, light_taskbar: bool) -> Image<'static> {
     match battery {
         Some(level) => {
-            let color = if level <= 20 {
-                [0xE8, 0x11, 0x23, 0xFF]
-            } else if light_taskbar {
-                [0x1B, 0x1B, 0x1B, 0xFF]
-            } else {
-                [0xFF, 0xFF, 0xFF, 0xFF]
-            };
+            let color = battery_color(level, light_taskbar);
             Image::new_owned(battery_digits(level, color), ICON_SIZE as u32, ICON_SIZE as u32)
         }
         None if light_taskbar => Image::from_bytes(include_bytes!("../icons/tray-dark.png")).expect("tray icon"),
         None => Image::from_bytes(include_bytes!("../icons/tray-light.png")).expect("tray icon"),
+    }
+}
+
+fn battery_color(level: u8, light_taskbar: bool) -> [u8; 4] {
+    if level <= 20 {
+        [0xE8, 0x11, 0x23, 0xFF]
+    } else if light_taskbar {
+        [0x1B, 0x1B, 0x1B, 0xFF]
+    } else {
+        [0xFF, 0xFF, 0xFF, 0xFF]
     }
 }
 
@@ -318,6 +334,10 @@ const ICON_SIZE: usize = 32;
 /// 32×32 RGBA with `level` drawn in a 3×5 pixel font, scaled to fill the
 /// icon (×5 for two digits, ×3 for "100"), so it stays sharp at 16 px.
 fn battery_digits(level: u8, color: [u8; 4]) -> Vec<u8> {
+    draw_digits(level, color, false)
+}
+
+fn draw_digits(level: u8, color: [u8; 4], compact: bool) -> Vec<u8> {
     const FONT: [[u8; 5]; 10] = [
         [0b111, 0b101, 0b101, 0b101, 0b111],
         [0b010, 0b110, 0b010, 0b010, 0b111],
@@ -331,9 +351,11 @@ fn battery_digits(level: u8, color: [u8; 4]) -> Vec<u8> {
         [0b111, 0b101, 0b111, 0b001, 0b111],
     ];
     let digits: Vec<usize> = level.min(100).to_string().bytes().map(|b| (b - b'0') as usize).collect();
-    let (scale, gap) = if digits.len() == 3 { (3, 2) } else { (5, 2) };
+    let scale = if digits.len() == 3 { 3 } else if compact { 4 } else { 5 };
+    let gap = 2;
+    let height = if compact { 20 } else { ICON_SIZE };
     let width = digits.len() * 3 * scale + (digits.len() - 1) * gap;
-    let (x0, y0) = ((ICON_SIZE - width) / 2, (ICON_SIZE - 5 * scale) / 2);
+    let (x0, y0) = ((ICON_SIZE - width) / 2, (height - 5 * scale) / 2);
     let mut rgba = vec![0u8; ICON_SIZE * ICON_SIZE * 4];
     for (i, digit) in digits.iter().enumerate() {
         let left = x0 + i * (3 * scale + gap);
@@ -375,9 +397,7 @@ fn update_waveform(app: &AppHandle, state: &State, toggle: bool) {
     let Some(tray) = app.tray_by_id(TRAY) else { return };
     let connected = state.link.is_connected();
     // The macOS output keeps the paired name even when Bose reports a model name.
-    let paired = state.headphones.iter()
-        .find(|h| Some(&h.address) == state.connected_address.as_ref())
-        .map(|h| h.name.as_str()).filter(|s| !s.is_empty()).unwrap_or(&state.device_name);
+    let paired = paired_name(state);
     let name = std::ffi::CString::new(if connected { paired.trim_start_matches("LE-") } else { "" })
         .unwrap_or_default();
     let level = state.battery.filter(|_| connected).map_or(-1, i32::from);
@@ -389,6 +409,13 @@ fn update_waveform(app: &AppHandle, state: &State, toggle: bool) {
     });
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn paired_name(state: &State) -> &str {
+    state.headphones.iter()
+        .find(|h| Some(&h.address) == state.connected_address.as_ref())
+        .map(|h| h.name.as_str()).filter(|s| !s.is_empty()).unwrap_or(&state.device_name)
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open QCBuddy", true, None::<&str>)?;
     let check = MenuItem::with_id(app, "check-updates", "Check for updates", true, None::<&str>)?;
@@ -396,8 +423,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let waveform = tauri::menu::CheckMenuItem::with_id(app, "waveform", "Waveform icon", true,
         unsafe { qc_wave_enabled() }, None::<&str>)?;
+    #[cfg(windows)]
+    let waveform = tauri::menu::CheckMenuItem::with_id(app, "waveform", "Waveform icon", true,
+        windows_waveform::enabled(), None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &check, &quit])?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     menu.insert(&waveform, 1)?;
     let light = app.state::<AppState>().light_taskbar.load(Ordering::SeqCst);
     TrayIconBuilder::with_id(TRAY)
@@ -406,7 +436,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("QCBuddy")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
+        .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show(app),
             // The Store copy opens its Store page instead.
             "check-updates" if !updates::defer_to_store() => {
@@ -417,6 +447,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "waveform" => {
                 if let Some(snapshot) = app.state::<AppState>().latest.get() {
                     update_waveform(app, &snapshot.state, true);
+                }
+            }
+            #[cfg(windows)]
+            "waveform" => {
+                if let Ok(enabled) = waveform.is_checked() {
+                    windows_waveform::set_enabled(app, enabled);
                 }
             }
             "quit" => app.exit(0),
