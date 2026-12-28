@@ -29,7 +29,18 @@ pub fn endpoint_matches(endpoint: &str, name_hint: &str) -> bool {
 }
 
 #[cfg(windows)]
-pub use win::WindowsPlatform;
+pub use win::{headset_containers, WindowsPlatform};
+
+#[cfg(any(windows, test))]
+fn belongs_to_headset(instance: &str, address: &str) -> bool {
+    let hex = address.replace([':', '-'], "").to_ascii_uppercase();
+    if hex.len() != 12 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return false;
+    }
+    let id = instance.to_ascii_uppercase();
+    id.starts_with(&format!("BTHENUM\\DEV_{hex}\\"))
+        || (id.starts_with("BTHENUM\\") && id.contains(&format!("&{hex}_")))
+}
 
 #[cfg(windows)]
 mod win {
@@ -143,6 +154,37 @@ mod win {
         }
     }
 
+    /// Resolve the paired Bluetooth address to the physical device IDs
+    /// shared by its audio endpoints, even after a Windows rename.
+    pub fn headset_containers(address: &str) -> Vec<windows::core::GUID> {
+        use windows::core::{GUID, HSTRING};
+        use windows::Win32::Devices::DeviceAndDriverInstallation::{
+            CM_Get_DevNode_PropertyW, CM_Locate_DevNodeW, CM_LOCATE_DEVNODE_NORMAL,
+        };
+        use windows::Win32::Devices::Properties::{DEVPKEY_Device_ContainerId, DEVPROP_TYPE_GUID};
+
+        let mut ids = Vec::new();
+        for instance in bthenum_instance_ids() {
+            if !super::belongs_to_headset(&instance, address) {
+                continue;
+            }
+            let mut node = 0;
+            let mut kind = Default::default();
+            let mut id = GUID::zeroed();
+            let mut size = std::mem::size_of::<GUID>() as u32;
+            unsafe {
+                if CM_Locate_DevNodeW(&mut node, &HSTRING::from(instance), CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS
+                    && CM_Get_DevNode_PropertyW(node, &DEVPKEY_Device_ContainerId, &mut kind,
+                        Some(std::ptr::addr_of_mut!(id).cast()), &mut size, 0) == CR_SUCCESS
+                    && kind == DEVPROP_TYPE_GUID && size == 16 && id != GUID::zeroed() && !ids.contains(&id)
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        ids
+    }
+
     /// Names of Windows' active audio outputs.
     pub fn active_output_names() -> Vec<String> {
         let mut names = Vec::new();
@@ -212,6 +254,15 @@ pub fn audio_settings_help() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn matches_only_the_paired_address() {
+        let address = "78:2B:64:5B:71:EE";
+        assert!(belongs_to_headset(r"BTHENUM\Dev_782b645b71ee\7&abc", address));
+        assert!(belongs_to_headset(r"BTHENUM\{service}\8&abc&782B645B71EE_C00000000", address));
+        assert!(!belongs_to_headset(r"BTHENUM\Dev_782B645B71EF\7&abc", address));
+        assert!(!belongs_to_headset(r"BTHENUM\Dev_782B645B71EE\7&abc", "78:2B"));
+    }
 
     #[test]
     fn endpoint_names() {

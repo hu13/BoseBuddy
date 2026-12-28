@@ -10,7 +10,28 @@ impl Bars {
         self.0 != [0; 7]
     }
 
-    pub fn sample(&mut self, peak: f32) -> [u8; 7] {
+    // A quiet meter keeps the resting wave. No meter restores the full digits.
+    pub fn frame(&mut self, peak: Option<f32>) -> Option<[u8; 7]> {
+        match peak {
+            Some(peak) => Some(self.sample(peak)),
+            None => {
+                *self = Self::default();
+                None
+            }
+        }
+    }
+
+    pub fn delay_ms(&self, idle_secs: u64) -> u64 {
+        if self.active() {
+            100
+        } else if idle_secs < 10 {
+            250
+        } else {
+            1000
+        }
+    }
+
+    fn sample(&mut self, peak: f32) -> [u8; 7] {
         self.0.rotate_left(1);
         self.0[6] = if peak > 0.001 {
             1 + (peak.sqrt() * 4.0).ceil().min(4.0) as u8
@@ -56,6 +77,19 @@ mod tests {
         }
         assert_eq!(bars.sample(0.0), REST);
         assert!(!bars.active());
+    }
+
+    #[test]
+    fn losing_the_meter_restores_classic_and_resets_history() {
+        let mut bars = Bars::default();
+        assert_eq!(bars.frame(None), None);
+        assert_eq!(bars.frame(Some(0.0)), Some(REST));
+        assert_eq!(bars.delay_ms(10), 1000);
+        bars.frame(Some(0.5));
+        assert_eq!(bars.delay_ms(10), 100);
+        assert_eq!(bars.frame(None), None);
+        assert_eq!(bars.frame(Some(0.0)), Some(REST));
+        assert_eq!(bars.delay_ms(0), 250);
     }
 
     #[test]

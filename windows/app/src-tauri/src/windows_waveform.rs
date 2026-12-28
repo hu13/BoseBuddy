@@ -1,16 +1,17 @@
 //! The only writer of the Windows tray image. Coalesce headset and theme
 //! changes, and keep the COM meter on its own thread.
-use super::{data_dir, paired_name, tray_icon, AppState, TRAY};
+use super::{data_dir, tray_icon, AppState, TRAY};
 use crate::wave_pixels::{pixels, Bars};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::time::{Duration, Instant};
 use tauri::{image::Image, AppHandle, Manager};
-use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_ContainerId;
 use windows::Win32::Media::Audio::{
     eRender, Endpoints::IAudioMeterInformation, IMMDeviceEnumerator, MMDeviceEnumerator,
     DEVICE_STATE_ACTIVE,
 };
+use windows::Win32::System::Com::StructuredStorage::PropVariantToGUID;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
 };
@@ -26,19 +27,26 @@ pub fn enabled() -> bool {
 }
 
 pub fn set_enabled(app: &AppHandle, enabled: bool) {
+    let Some(monitor) = app.try_state::<Monitor>() else {
+        return;
+    };
     let dir = data_dir();
     let path = dir.join("classic-tray");
     let result = if enabled {
-        std::fs::remove_file(path)
+        std::fs::remove_file(path).or_else(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(e)
+            }
+        })
     } else {
         std::fs::create_dir_all(dir).and_then(|_| std::fs::write(path, []))
     };
     if let Err(err) = result {
         eprintln!("Could not save tray preference: {err}");
     }
-    app.state::<Monitor>()
-        .enabled
-        .store(enabled, Ordering::Relaxed);
+    monitor.enabled.store(enabled, Ordering::Relaxed);
     refresh(app);
 }
 
@@ -60,7 +68,9 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
         .spawn(move || {
             let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).is_ok() };
             let mut meters = Vec::new();
-            let mut name = String::new();
+            let mut address = String::new();
+            let mut idle_since = Instant::now();
+            let mut rescan = Instant::now();
             let mut bars = Bars::default();
             let mut shown = None;
             let mut retry = Instant::now();
@@ -74,21 +84,22 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
                     let enabled = app.state::<Monitor>().enabled.load(Ordering::Relaxed);
                     let next = connected
                         .filter(|_| enabled && battery.is_some())
-                        .map(paired_name)
-                        .unwrap_or("")
-                        .trim_start_matches("LE-");
-                    if next != name {
-                        name = next.to_owned();
+                        .and_then(|s| s.connected_address.as_deref())
+                        .unwrap_or("");
+                    if next != address {
+                        address = next.to_owned();
+                        idle_since = Instant::now();
                         meters.clear();
                         bars = Bars::default();
                         retry = Instant::now();
                     }
                 }
-                if com && !name.is_empty() && Instant::now() >= retry {
+                if com && !address.is_empty() && Instant::now() >= retry {
                     if !animations_enabled() {
                         meters.clear();
-                    } else if meters.is_empty() {
-                        meters = open_meters(&name).unwrap_or_default();
+                    } else if meters.is_empty() || Instant::now() >= rescan {
+                        meters = open_meters(&address).unwrap_or_default();
+                        rescan = Instant::now() + Duration::from_secs(30);
                     }
                     retry = Instant::now() + Duration::from_secs(3);
                 }
@@ -99,10 +110,12 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
                     .reduce(f32::max);
                 if peak.is_none() {
                     meters.clear();
-                    bars = Bars::default();
                 }
                 let light = app.state::<AppState>().light_taskbar.load(Ordering::SeqCst);
-                let wave = (!name.is_empty()).then(|| bars.sample(peak.unwrap_or_default()));
+                let wave = bars.frame(peak);
+                if bars.active() {
+                    idle_since = Instant::now();
+                }
                 let look = (battery, light, wave);
                 if shown != Some(look) {
                     let Some(tray) = app.tray_by_id(TRAY) else {
@@ -118,7 +131,7 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
                         shown = Some(look);
                     }
                 }
-                changed = if name.is_empty() {
+                changed = if address.is_empty() || !com {
                     if changes.recv().is_err() {
                         break;
                     }
@@ -126,10 +139,8 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
                 } else {
                     let delay = if meters.is_empty() {
                         3000
-                    } else if bars.active() {
-                        100
                     } else {
-                        250
+                        bars.delay_ms(idle_since.elapsed().as_secs())
                     };
                     changes.recv_timeout(Duration::from_millis(delay)).is_ok()
                 };
@@ -157,9 +168,12 @@ fn animations_enabled() -> bool {
 }
 
 // Read only the peak level for the paired headset. Never open a capture stream.
-fn open_meters(name: &str) -> Option<Vec<IAudioMeterInformation>> {
+fn open_meters(address: &str) -> Option<Vec<IAudioMeterInformation>> {
     let mut meters = Vec::new();
-    let hint = name.to_lowercase();
+    let ids = qcbuddy_core::platform::headset_containers(address);
+    if ids.is_empty() {
+        return None;
+    }
     unsafe {
         let devices: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
@@ -173,10 +187,10 @@ fn open_meters(name: &str) -> Option<Vec<IAudioMeterInformation>> {
             let Ok(store) = device.OpenPropertyStore(STGM_READ) else {
                 continue;
             };
-            let Ok(label) = store.GetValue(&PKEY_Device_FriendlyName) else {
+            let Ok(value) = store.GetValue(&PKEY_Device_ContainerId) else {
                 continue;
             };
-            if label.to_string().to_lowercase().contains(&hint) {
+            if PropVariantToGUID(&value).is_ok_and(|id| ids.contains(&id)) {
                 if let Ok(meter) = device.Activate(CLSCTX_ALL, None) {
                     meters.push(meter);
                 }

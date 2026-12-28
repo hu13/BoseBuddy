@@ -409,7 +409,7 @@ fn update_waveform(app: &AppHandle, state: &State, toggle: bool) {
     });
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(target_os = "macos")]
 fn paired_name(state: &State) -> &str {
     state.headphones.iter()
         .find(|h| Some(&h.address) == state.connected_address.as_ref())
