@@ -23,7 +23,8 @@ is in `app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
    (`npm version x.y.z --no-git-tag-version`), `app/src-tauri/Cargo.toml` and
    `core/Cargo.toml`; add a `## X.Y.Z` section to `CHANGELOG.md` with only
    what changed since the last release. Open a pull request from a
-   branch starting with `release/qcbuddy` (for example,
+   branch starting with `release/qcbuddy` (use `release/qcbuddy-windows-*`
+   for Windows only when macOS has already shipped, or for both platforms use
    `release/qcbuddy-v0.1.3`) in this repository into `main`.
    The release page shows that section plus a short install footer
    (`app/scripts/release-notes.mjs`); the release fails early if the section

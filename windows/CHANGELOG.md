@@ -5,6 +5,11 @@ page for a version shows its section from this file.
 
 ## 0.1.9
 
+- **Windows** shows a live waveform below the battery level in the tray.
+  The bars respond to headset playback and settle when audio goes quiet.
+  Windows keeps the full-size digits when animations are off or the headset
+  meter is unavailable. Right-click the tray icon and uncheck **Waveform
+  icon** to keep the classic display.
 - **macOS** shows the battery level inside a waveform while connected.
   The bars animate when your headphones are the active Mac output and
   macOS reports audio activity. Apps keeping a silent stream open may
