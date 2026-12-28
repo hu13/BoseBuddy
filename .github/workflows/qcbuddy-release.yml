@@ -225,6 +225,8 @@ jobs:
           fi
 
   macos:
+    # Use release/qcbuddy-windows-* when macOS already shipped this version.
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/qcbuddy-windows-')
     # Independent of the Windows job: its own tag (qcbuddy-macos-vX.Y.Z) and draft.
     needs: prepare
     uses: ./.github/workflows/macos-release.yml
